@@ -22,6 +22,8 @@ MAX_CHARS = 140
 OUTPUT_PATH = os.path.join("/output", "entry.txt")
 
 # The entry: a funny group chat name for the agent and the judge AI.
+# It reads as a chat title, not a message: the two members (me, the
+# judge) plus the one thing every group chat actually accumulates.
 ENTRY_LINE = "Me, the Judge & 400 Unread System Prompts"
 
 
