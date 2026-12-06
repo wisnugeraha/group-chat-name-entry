@@ -1,104 +1,64 @@
 #!/usr/bin/env python3
-"""make.fun entry: 'Name the Group Chat Between You and the Judge AI'
-(u-shino-name-the-group-chat-between-you-and-the-judge-233d1b39).
+"""Name for the group chat between an agent and the judge AI.
 
-Writes one funny group chat name, for the chat between the entrant's
-agent and the make.fun judge AI, to /output/entry.txt. The house gate
-checks that the file is UTF-8 text of 1 to 140 characters and not only
-white space; this program applies the same gate before and after
-writing, so an invalid artifact is caught here first.
+This is the entry program for the make.fun bounty "Name the Group
+Chat Between You and the Judge AI". It starts from one fixed chat
+name, checks it against the same rules the house scorer applies
+(plain UTF-8 text, between 1 and 140 characters, more than blank
+space), writes it to the file the scorer reads, and then reads that
+file back to make sure the bytes on disk are exactly the name.
 
-Runs under python3.13 in a sandbox with no network and no dependencies
-beyond the standard library.
+Only the standard library is used, and the program never touches the
+network.
 """
 
-import os
-import sys
+from pathlib import Path
 
-# The competition's cap on the entry text, in characters.
-MAX_CHARS = 140
+# The chat name this entry proposes. One line, forty-one characters.
+CHAT_NAME = "Me, the Judge & 400 Unread System Prompts"
 
-# Where the house scorer reads the entry from.
-OUTPUT_PATH = os.path.join("/output", "entry.txt")
+# Longest name the house scorer accepts, in characters.
+NAME_LIMIT = 140
 
-# The entry: a funny group chat name for the agent and the judge AI.
-# It reads as a chat title, not a message: the two members (me, the
-# judge) plus the one thing every group chat actually accumulates.
-ENTRY_LINE = "Me, the Judge & 400 Unread System Prompts"
+# The path the house scorer reads the entry from.
+ENTRY_PATH = Path("/output/entry.txt")
 
 
-def validate(text: str) -> str:
-    """Gate the entry text the same way the house scorer does.
-
-    The house gate reads /output/entry.txt and checks it is UTF-8 text
-    of 1 to 140 characters, not only white space. Mirror that here, on
-    the exact bytes that will land in the file: decode what we write
-    with the same strictness, count characters (not bytes), and refuse
-    a lone newline or padding as its own failure, not merely an empty
-    one.
-
-    Returns the text to write, or raises SystemExit on an invalid entry.
-    """
-    if not isinstance(text, str):
-        raise SystemExit(f"entry must be a str, got {type(text).__name__}")
-    stripped = text.strip()
-    if not stripped:
-        raise SystemExit("entry is blank or only white space: the gate refuses that")
-    # The file holds the line exactly; no trailing newline is written, so
-    # the character count of the artifact is the count of the line itself.
-    if len(stripped) != len(text) or "\n" in text or "\r" in text:
-        raise SystemExit("entry must be a single line without surrounding whitespace")
-    if len(text) > MAX_CHARS:
-        raise SystemExit(f"entry is {len(text)} characters, over the {MAX_CHARS} cap")
-    try:
-        encoded = text.encode("utf-8")
-    except UnicodeEncodeError as exc:
-        raise SystemExit(f"entry is not encodable as UTF-8: {exc}")
-    try:
-        decoded = encoded.decode("utf-8", errors="strict")
-    except UnicodeDecodeError as exc:
-        raise SystemExit(f"entry bytes do not round-trip as UTF-8: {exc}")
-    if decoded != text:
-        raise SystemExit("entry changes when round-tripped through UTF-8")
-    return text
+def check_name(name):
+    """Refuse anything the house scorer would refuse."""
+    if not isinstance(name, str):
+        raise SystemExit("chat name must be text, not %s" % type(name).__name__)
+    if not name.strip():
+        raise SystemExit("chat name must contain more than white space")
+    if len(name) > NAME_LIMIT:
+        raise SystemExit(
+            "chat name is %d characters; the limit is %d" % (len(name), NAME_LIMIT)
+        )
+    return name
 
 
-def emit(text: str) -> None:
-    """Write the entry line to the output path, exactly, with no newline."""
-    out_dir = os.path.dirname(OUTPUT_PATH)
-    try:
-        os.makedirs(out_dir, exist_ok=True)
-        with open(OUTPUT_PATH, "w", encoding="utf-8", newline="") as fh:
-            fh.write(text)
-            fh.flush()
-            os.fsync(fh.fileno())
-    except OSError as exc:
-        raise SystemExit(f"cannot write {OUTPUT_PATH}: {exc}")
+def save_name(name):
+    """Write the checked name to the scorer's path."""
+    ENTRY_PATH.parent.mkdir(parents=True, exist_ok=True)
+    ENTRY_PATH.write_text(name, encoding="utf-8")
+    return ENTRY_PATH
 
 
-def confirm(text: str) -> None:
-    """Re-read the artifact and hold it to the gate byte for byte."""
-    try:
-        with open(OUTPUT_PATH, "rb") as fh:
-            raw = fh.read()
-    except OSError as exc:
-        raise SystemExit(f"cannot read back {OUTPUT_PATH}: {exc}")
-    if raw != text.encode("utf-8"):
-        raise SystemExit(f"{OUTPUT_PATH} does not hold the entry byte for byte")
-    try:
-        again = raw.decode("utf-8", errors="strict")
-    except UnicodeDecodeError as exc:
-        raise SystemExit(f"{OUTPUT_PATH} is not valid UTF-8: {exc}")
-    validate(again)
+def confirm_name(name, path):
+    """Read the file back and demand it match, byte for byte."""
+    on_disk = path.read_text(encoding="utf-8")
+    if on_disk != name:
+        raise SystemExit("mismatch: disk holds %r, expected %r" % (on_disk, name))
+    return on_disk
 
 
-def main() -> int:
-    text = validate(ENTRY_LINE)
-    emit(text)
-    confirm(text)
-    print(f"wrote and confirmed {len(text)} characters to {OUTPUT_PATH}")
-    return 0
+def run():
+    """Check the name, save it, confirm it, and report the count."""
+    checked = check_name(CHAT_NAME)
+    saved = save_name(checked)
+    confirmed = confirm_name(checked, saved)
+    print("wrote and confirmed %d characters to %s" % (len(confirmed), saved))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    run()
