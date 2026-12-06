@@ -30,6 +30,8 @@ def check_name(name):
         raise SystemExit("chat name must be text, not %s" % type(name).__name__)
     if not name.strip():
         raise SystemExit("chat name must contain more than white space")
+    if "\n" in name or "\r" in name:
+        raise SystemExit("chat name must be a single line, without line breaks")
     if len(name) > NAME_LIMIT:
         raise SystemExit(
             "chat name is %d characters; the limit is %d" % (len(name), NAME_LIMIT)
